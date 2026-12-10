@@ -311,3 +311,7 @@ blockquote.box{margin-left:0;margin-right:0}
 .qz-right{color:var(--green);font-weight:600}
 @media (max-width:560px){.qz-card{padding:14px}.view .qz-q{font-size:17px}.qz-seg{width:100%}.qz-seg button{flex:1}}
 body.qz-running .chat-fab{display:none}
+.qz-tag{background:var(--violet-soft);color:var(--violet);padding:1px 8px;border-radius:99px}
+.view .qz-self{font-weight:600;margin:14px 0 8px}
+.qz-ans{margin:6px 0 0}
+.qz-flip{margin-top:4px}

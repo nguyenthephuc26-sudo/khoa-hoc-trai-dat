@@ -247,7 +247,10 @@
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   const runGet = () => { try { return JSON.parse(sessionStorage.getItem('khtd-qz-run') || 'null'); } catch (e) { return null; } };
   const runSave = r => { try { r ? sessionStorage.setItem('khtd-qz-run', JSON.stringify(r)) : sessionStorage.removeItem('khtd-qz-run'); } catch (e) { } };
-  const deName = id => { const d = QZ.find(x => x.id === id); return d ? d.t.replace('Bài trắc nghiệm', 'Đề') : id; };
+  const deName = id => { const d = QZ.find(x => x.id === id); return d ? d.t.replace('Bài trắc nghiệm', 'Đề').replace('Đề thi thử số', 'Thi thử') : id; };
+  const qOk = q => q.a != null || q.ans != null;
+  const isCard = q => q.ans != null;
+  const isRight = (x, q) => isCard(q) ? x.pick === 'y' : x.pick === q.a;
 
   async function renderQuiz() {
     document.title = 'Ôn luyện · KHTĐ';
@@ -261,18 +264,18 @@
   function qzLanding(pending) {
     document.body.classList.remove('qz-running');
     const opt = qzOpt(), wrong = qzWrong(), best = qzBest();
-    const usable = QZ.flatMap(d => d.qs.filter(q => q.a != null));
-    const unknown = QZ.flatMap(d => d.qs.filter(q => q.a == null));
-    const wrongN = [...wrong].filter(id => QZ.byId[id] && QZ.byId[id].a != null).length;
+    const usable = QZ.flatMap(d => d.qs.filter(qOk));
+    const unknown = QZ.flatMap(d => d.qs.filter(q => !qOk(q)));
+    const wrongN = [...wrong].filter(id => QZ.byId[id] && qOk(QZ.byId[id])).length;
     const deCard = d => {
-      const n = d.qs.filter(q => q.a != null).length, b = best[d.id];
+      const n = d.qs.filter(qOk).length, b = best[d.id], nc = d.qs.filter(isCard).length;
       return `<div class="qz-de"><div class="n">${escapeHtml(d.t)}</div><b>${escapeHtml(d.d)}</b>
-        <small>${n} câu${b ? ` · tốt nhất <b class="qz-best">${b.s}/${b.n}</b>` : ''}</small>
+        <small>${n} câu${nc ? ` (${n - nc} chọn đáp án, ${nc} thẻ tự nhớ)` : ''}${b ? ` · tốt nhất <b class="qz-best">${b.s}/${b.n}</b>` : ''}</small>
         ${b ? `<div class="bar"><i style="width:${Math.round(100 * b.s / b.n)}%"></i></div>` : ''}
         <div class="qz-de-act"><button class="btn primary" data-start="de:${d.id}">Làm cả đề</button><button class="btn" data-start="de:${d.id}:20">20 câu ngẫu nhiên</button></div></div>`;
     };
     view.innerHTML = `<span class="kicker"><span>Ôn luyện</span></span><h1>Ngân hàng đề & ôn luyện</h1>
-      <p class="lead">${usable.length} câu từ 4 bài trắc nghiệm trên LMS của môn. Đáp án lấy theo kết quả chấm của LMS. Những câu LMS chấm sai đã được tìm lại đáp án đúng bằng cách đối chiếu slide.</p>
+      <p class="lead">${usable.length} câu: 5 bài trắc nghiệm trên LMS của môn và 5 đề thi thử. Đáp án bài LMS lấy theo kết quả chấm của LMS, những câu LMS chấm sai được tìm lại đáp án bằng slide. Đáp án đề thi thử lấy theo file bạn gửi.</p>
       ${pending ? `<div class="box note qz-resume"><b>Bạn đang làm dở:</b> ${escapeHtml(pending.title)} (đã làm ${pending.items.filter(i => i.pick != null).length}/${pending.items.length} câu).
         <div class="qz-de-act"><button class="btn primary" data-resume>Làm tiếp</button><button class="btn" data-drop>Bỏ bài này</button></div></div>` : ''}
       <div class="qz-settings" role="group" aria-label="Cách làm bài">
@@ -285,13 +288,16 @@
       </div>
       <h2>Trộn nhanh</h2>
       <div class="qz-quick">
-        <div class="qz-de"><div class="n">Cả 4 đề</div><b>Đề ngẫu nhiên từ toàn bộ ngân hàng</b><small>Giống bài thi tổng hợp, câu lấy đều từ các phần.</small>
+        <div class="qz-de"><div class="n">Toàn bộ ngân hàng</div><b>Đề ngẫu nhiên từ tất cả các đề</b><small>Giống bài thi tổng hợp, câu lấy đều từ 10 đề.</small>
           <div class="qz-de-act"><button class="btn primary" data-start="mix:30">30 câu</button><button class="btn" data-start="mix:60">60 câu</button><button class="btn" data-start="mix:100">100 câu</button></div></div>
         <div class="qz-de"><div class="n">Sổ câu sai</div><b>Ôn lại những câu bạn từng làm sai</b><small>${wrongN ? `${wrongN} câu. Làm đúng thì câu đó tự rời khỏi sổ.` : 'Chưa có câu nào. Làm bài xong, câu sai sẽ được lưu ở đây.'}</small>
           <div class="qz-de-act"><button class="btn ${wrongN ? 'primary' : ''}" data-start="sai" ${wrongN ? '' : 'disabled'}>Ôn ${wrongN ? wrongN + ' ' : ''}câu sai</button></div></div>
       </div>
-      <h2>Theo từng đề</h2>
-      <div class="qz-grid">${QZ.map(deCard).join('')}</div>
+      <h2>Đề thi thử</h2>
+      <p class="src">Mỗi đề 60 câu như đề thật. Câu có sẵn phương án thì chọn đáp án. Câu file chỉ ghi đáp án thì làm dạng <b>thẻ tự nhớ</b>: tự nghĩ câu trả lời, bấm “Hiện đáp án”, rồi tự chấm đúng hay sai.</p>
+      <div class="qz-grid">${QZ.filter(d => d.k === 'tt').map(deCard).join('')}</div>
+      <h2>Bài trắc nghiệm LMS</h2>
+      <div class="qz-grid">${QZ.filter(d => d.k !== 'tt').map(deCard).join('')}</div>
       ${unknown.length ? `<details class="qz-unk"><summary>${unknown.length} câu chưa rõ đáp án (không đưa vào bài làm)</summary>
         ${unknown.map(q => `<div class="qz-unk-i"><small>${deName(q.did)} · Câu ${q.n}</small><p>${escapeHtml(q.q)}</p><p class="src">Phương án đã bị LMS chấm sai: <s>${escapeHtml(q.o[q.x])}</s>. ${escapeHtml(q.note || '')}</p></div>`).join('')}</details>` : ''}
       <p class="src">Mẹo: khi làm bài có thể bấm phím 1–4 (hoặc A–D) để chọn đáp án và Enter để sang câu tiếp.</p>`;
@@ -310,24 +316,24 @@
     let pool, title, full = null;
     if (kind === 'de') {
       const d = QZ.find(x => x.id === a);
-      pool = d.qs.filter(q => q.a != null);
+      pool = d.qs.filter(qOk);
       if (b) { pool = shuffle(pool).slice(0, +b); title = `${deName(a)} · ${b} câu ngẫu nhiên`; }
       else { title = d.t; full = a; }
     } else if (kind === 'mix') {
       // lấy đều từ 4 đề
-      const n = +a, per = QZ.map(d => shuffle(d.qs.filter(q => q.a != null)));
+      const n = +a, per = QZ.map(d => shuffle(d.qs.filter(qOk)));
       pool = []; let i = 0;
       while (pool.length < n && per.some(p => p.length)) { const p = per[i++ % per.length]; if (p.length) pool.push(p.pop()); }
       title = `Đề trộn ${n} câu`;
     } else {
       const w = qzWrong();
-      pool = [...w].map(id => QZ.byId[id]).filter(q => q && q.a != null);
+      pool = [...w].map(id => QZ.byId[id]).filter(q => q && qOk(q));
       title = `Sổ câu sai (${pool.length} câu)`;
     }
     if (!(kind === 'de' && !b && !opt.shufQ)) pool = shuffle(pool);
     const run = {
       title, full, mode: opt.mode, start: Date.now(), cur: 0, finished: false,
-      items: pool.map(q => ({ id: q.id, ord: opt.shufO && !q.o.every(x => /^(Đúng|Sai)$/.test(x)) ? shuffle(q.o.map((_, i) => i)) : q.o.map((_, i) => i), pick: null }))
+      items: pool.map(q => ({ id: q.id, ord: isCard(q) ? [] : opt.shufO && !q.o.every(x => /^(Đúng|Sai)$/.test(x)) ? shuffle(q.o.map((_, i) => i)) : q.o.map((_, i) => i), pick: null }))
     };
     runSave(run); qzRun(run);
   }
@@ -349,7 +355,7 @@
     const save = () => runSave(run);
     const it = () => run.items[run.cur];
     const answered = () => run.items.filter(x => x.pick != null).length;
-    const correctN = () => run.items.filter(x => x.pick != null && x.pick === QZ.byId[x.id].a).length;
+    const correctN = () => run.items.filter(x => x.pick != null && isRight(x, QZ.byId[x.id])).length;
     function info() {
       if (exam) {
         const s = Math.floor((Date.now() - run.start) / 1000);
@@ -359,6 +365,7 @@
     function draw() {
       const x = it(), q = QZ.byId[x.id];
       const locked = !exam && x.pick != null;
+      if (isCard(q)) return drawCard(x, q, locked);
       $('#qzPos').textContent = `Câu ${run.cur + 1}/${total}`;
       $('#qzBar').style.width = (100 * (exam ? answered() : run.cur + (locked ? 1 : 0)) / total) + '%';
       $('#qzCard').innerHTML = `<small class="qz-src">${deName(q.did)} · Câu ${q.n}</small>
@@ -375,16 +382,40 @@
       const last = run.cur === total - 1;
       $('#qzNext').textContent = last ? (exam ? 'Xem lại bảng câu hỏi ↓' : 'Xem kết quả') : 'Câu tiếp →';
       $('#qzNext').disabled = !exam && x.pick == null;
-      if (exam) {
+      if (exam) drawMap();
+      info();
+    }
+    function drawMap() {
+      {
         $('#qzMap').innerHTML = run.items.map((y, i) => `<button class="qz-cell${y.pick != null ? ' done' : ''}${i === run.cur ? ' cur' : ''}" data-go="${i}" aria-label="Câu ${i + 1}">${i + 1}</button>`).join('');
         $$('[data-go]', $('#qzMap')).forEach(b => b.addEventListener('click', () => { run.cur = +b.dataset.go; save(); draw(); }));
         $('#qzSubNote').textContent = answered() < total ? `Còn ${total - answered()} câu chưa làm.` : 'Đã làm hết, có thể nộp bài.';
       }
+    }
+    function drawCard(x, q, locked) {
+      $('#qzPos').textContent = `Câu ${run.cur + 1}/${total}`;
+      $('#qzBar').style.width = (100 * (exam ? answered() : run.cur + (locked ? 1 : 0)) / total) + '%';
+      $('#qzCard').innerHTML = `<small class="qz-src">${deName(q.did)} · Câu ${q.n} · <span class="qz-tag">Thẻ tự nhớ</span></small>
+        <p class="qz-q">${escapeHtml(q.q)}</p>
+        ${!x.flip ? `<p class="src">Tự nghĩ câu trả lời trước, rồi bấm để xem đáp án.</p><button class="btn primary qz-flip" data-flip>Hiện đáp án</button>` :
+        `<div class="box ex qz-ans"><b>Đáp án:</b> ${escapeHtml(q.ans)}${q.note ? `<br><span class="src">${escapeHtml(q.note)}</span>` : ''}</div>
+        <p class="qz-self">Bạn trả lời có đúng không?</p>
+        <div class="qz-opts"><button class="qz-o${x.pick === 'y' ? ' ok' : locked ? ' dim' : ''}" data-self="y" ${locked ? 'aria-disabled="true"' : ''}><span class="qz-l">1</span><span>✓ Mình trả lời đúng</span></button>
+        <button class="qz-o${x.pick === 'n' ? ' bad' : locked ? ' dim' : ''}" data-self="n" ${locked ? 'aria-disabled="true"' : ''}><span class="qz-l">2</span><span>✗ Mình trả lời sai / chưa nhớ</span></button></div>`}`;
+      const fl = $('[data-flip]', $('#qzCard')); if (fl) fl.addEventListener('click', flip);
+      $$('[data-self]', $('#qzCard')).forEach(b => b.addEventListener('click', () => pick(b.dataset.self)));
+      $('#qzPrev').disabled = run.cur === 0;
+      const last = run.cur === total - 1;
+      $('#qzNext').textContent = last ? (exam ? 'Xem lại bảng câu hỏi ↓' : 'Xem kết quả') : 'Câu tiếp →';
+      $('#qzNext').disabled = !exam && x.pick == null;
+      if (exam) drawMap();
       info();
     }
+    function flip() { const x = it(); if (x.flip) return; x.flip = true; save(); draw(); }
     function pick(oi) {
       const x = it();
       if (!exam && x.pick != null) return;
+      if (isCard(QZ.byId[x.id]) && !x.flip) return;
       x.pick = oi; save(); draw();
     }
     function next() {
@@ -398,7 +429,7 @@
       run.finished = true; run.end = Date.now(); save();
       // cập nhật sổ câu sai và điểm tốt nhất
       const w = qzWrong();
-      run.items.forEach(x => { const q = QZ.byId[x.id]; if (x.pick == null) return; if (x.pick === q.a) w.delete(x.id); else w.add(x.id); });
+      run.items.forEach(x => { const q = QZ.byId[x.id]; if (x.pick == null) return; if (isRight(x, q)) w.delete(x.id); else w.add(x.id); });
       store.set('khtd-qz-wrong', [...w]);
       const s = correctN();
       if (run.full) { const b = qzBest(); if (!b[run.full] || s > b[run.full].s) { b[run.full] = { s, n: total, t: run.end }; store.set('khtd-qz-best', b); } }
@@ -408,6 +439,15 @@
       if (!document.body.contains($('#qzCard'))) { document.removeEventListener('keydown', onKey); clearInterval(timer); return; }
       if (e.target.closest('input, textarea, .chat-panel')) return;
       const k = e.key.toUpperCase(); let idx = -1;
+      if (isCard(QZ.byId[it().id])) {
+        if (!it().flip && (e.key === ' ' || (e.key === 'Enter' && !e.target.closest('button')))) { e.preventDefault(); return flip(); }
+        if (it().flip && (k === '1' || k === 'Y')) { e.preventDefault(); return pick('y'); }
+        if (it().flip && (k === '2' || k === 'N')) { e.preventDefault(); return pick('n'); }
+        if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); return next(); }
+        if (e.key === 'ArrowRight') return next();
+        if (e.key === 'ArrowLeft' && run.cur > 0) { run.cur--; save(); draw(); }
+        return;
+      }
       if (/^[1-8]$/.test(k)) idx = +k - 1; else if (/^[A-H]$/.test(k)) idx = LET.indexOf(k);
       if (idx >= 0 && idx < it().ord.length) { e.preventDefault(); pick(it().ord[idx]); }
       else if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); next(); }
@@ -433,8 +473,8 @@
     document.body.classList.remove('qz-running');
     const total = run.items.length;
     const res = run.items.map(x => ({ x, q: QZ.byId[x.id] }));
-    const ok = res.filter(r => r.x.pick === r.q.a).length;
-    const wrong = res.filter(r => r.x.pick !== r.q.a);
+    const ok = res.filter(r => isRight(r.x, r.q)).length;
+    const wrong = res.filter(r => !isRight(r.x, r.q));
     const pct = Math.round(100 * ok / total), sec = Math.round((run.end - run.start) / 1000);
     const msg = pct >= 90 ? 'Rất tốt! Bạn nắm chắc phần này.' : pct >= 70 ? 'Khá ổn. Ôn lại các câu sai bên dưới là chắc.' : 'Cần ôn thêm. Xem lại các câu sai và đọc lại chương liên quan.';
     view.innerHTML = `<span class="kicker"><span>Kết quả</span></span><h1>${escapeHtml(run.title)}</h1>
@@ -443,14 +483,14 @@
         <div class="qz-de-act">${wrong.length ? '<button class="btn primary" data-redo>Làm lại các câu sai</button>' : ''}<button class="btn" data-back>Về trang ôn luyện</button></div></div></div>
       ${wrong.length ? `<h2>Các câu sai (${wrong.length})</h2>` + wrong.map(({ x, q }) => `<div class="qz-rev">
         <small class="qz-src">${deName(q.did)} · Câu ${q.n}</small><p class="qz-q">${escapeHtml(q.q)}</p>
-        ${x.pick != null ? `<p class="qz-your">✗ Bạn chọn: ${escapeHtml(q.o[x.pick])}</p>` : '<p class="qz-your">— Bỏ trống</p>'}
-        <p class="qz-right">✓ Đáp án: ${escapeHtml(q.o[q.a])}</p>${q.note ? `<p class="src">${escapeHtml(q.note)}</p>` : ''}</div>`).join('') : '<div class="box remember"><b>Không sai câu nào!</b></div>'}`;
+        ${x.pick == null ? '<p class="qz-your">— Bỏ trống</p>' : isCard(q) ? '<p class="qz-your">✗ Bạn tự chấm: chưa nhớ</p>' : `<p class="qz-your">✗ Bạn chọn: ${escapeHtml(q.o[x.pick])}</p>`}
+        <p class="qz-right">✓ Đáp án: ${escapeHtml(isCard(q) ? q.ans : q.o[q.a])}</p>${q.note ? `<p class="src">${escapeHtml(q.note)}</p>` : ''}</div>`).join('') : '<div class="box remember"><b>Không sai câu nào!</b></div>'}`;
     $('[data-back]', view).addEventListener('click', () => { runSave(null); qzLanding(null); window.scrollTo(0, 0); });
     const rd = $('[data-redo]', view);
     if (rd) rd.addEventListener('click', () => {
       const opt = qzOpt();
       const r2 = { title: run.title.replace(/^(Làm lại câu sai · )?/, 'Làm lại câu sai · '), full: null, mode: opt.mode, start: Date.now(), cur: 0, finished: false,
-        items: shuffle(wrong.map(({ x }) => ({ id: x.id, ord: x.ord, pick: null }))) };
+        items: shuffle(wrong.map(({ x }) => ({ id: x.id, ord: x.ord, pick: null, flip: false }))) };
       runSave(r2); qzRun(r2); window.scrollTo(0, 0);
     });
     window.scrollTo(0, 0);
