@@ -250,6 +250,7 @@
   const deName = id => { const d = QZ.find(x => x.id === id); return d ? d.t.replace('Bài trắc nghiệm', 'Đề').replace('Đề thi thử số', 'Thi thử') : id; };
   const qOk = q => q.a != null || q.ans != null;
   const isCard = q => q.ans != null;
+  const exHtml = q => q.e ? `<div class="qz-ex"><b>💡 Giải thích</b><p>${escapeHtml(q.e)}</p></div>` : '';
   const isRight = (x, q) => isCard(q) ? x.pick === 'y' : x.pick === q.a;
 
   async function renderQuiz() {
@@ -275,7 +276,7 @@
         <div class="qz-de-act"><button class="btn primary" data-start="de:${d.id}">Làm cả đề</button><button class="btn" data-start="de:${d.id}:20">20 câu ngẫu nhiên</button></div></div>`;
     };
     view.innerHTML = `<span class="kicker"><span>Ôn luyện</span></span><h1>Ngân hàng đề & ôn luyện</h1>
-      <p class="lead">${usable.length} câu: 5 bài trắc nghiệm trên LMS của môn và 5 đề thi thử. Đáp án bài LMS lấy theo kết quả chấm của LMS, những câu LMS chấm sai được tìm lại đáp án bằng slide. Đáp án đề thi thử lấy theo file bạn gửi.</p>
+      <p class="lead">${usable.length} câu: 6 bài trắc nghiệm trên LMS của môn và 5 đề thi thử. Đáp án bài LMS lấy theo kết quả chấm của LMS, những câu LMS chấm sai được tìm lại đáp án bằng slide. Đáp án đề thi thử lấy theo file bạn gửi. Mỗi câu đều có phần giải thích, hiện ngay khi bạn chọn đáp án (chế độ Luyện tập) hoặc khi xem kết quả (chế độ Thi thử).</p>
       ${pending ? `<div class="box note qz-resume"><b>Bạn đang làm dở:</b> ${escapeHtml(pending.title)} (đã làm ${pending.items.filter(i => i.pick != null).length}/${pending.items.length} câu).
         <div class="qz-de-act"><button class="btn primary" data-resume>Làm tiếp</button><button class="btn" data-drop>Bỏ bài này</button></div></div>` : ''}
       <div class="qz-settings" role="group" aria-label="Cách làm bài">
@@ -376,7 +377,7 @@
           else if (x.pick === oi) cls = ' sel';
           return `<button class="qz-o${cls}" role="radio" aria-checked="${x.pick === oi}" data-o="${oi}" ${locked ? 'aria-disabled="true"' : ''}><span class="qz-l">${LET[k]}</span><span>${escapeHtml(q.o[oi])}</span></button>`;
         }).join('')}</div>
-        ${locked ? `<div class="box ${x.pick === q.a ? 'remember' : 'note'} qz-fb"><b>${x.pick === q.a ? '✓ Chính xác!' : '✗ Chưa đúng.'}</b> Đáp án: <b>${LET[x.ord.indexOf(q.a)]}. ${escapeHtml(q.o[q.a])}</b>${q.note ? `<br><span class="src">${escapeHtml(q.note)}</span>` : ''}</div>` : ''}`;
+        ${locked ? `<div class="box ${x.pick === q.a ? 'remember' : 'note'} qz-fb"><b>${x.pick === q.a ? '✓ Chính xác!' : '✗ Chưa đúng.'}</b> Đáp án: <b>${LET[x.ord.indexOf(q.a)]}. ${escapeHtml(q.o[q.a])}</b>${q.note ? `<br><span class="src">${escapeHtml(q.note)}</span>` : ''}</div>${exHtml(q)}` : ''}`;
       $$('.qz-o', $('#qzCard')).forEach(b => b.addEventListener('click', () => pick(+b.dataset.o)));
       $('#qzPrev').disabled = run.cur === 0;
       const last = run.cur === total - 1;
@@ -398,7 +399,7 @@
       $('#qzCard').innerHTML = `<small class="qz-src">${deName(q.did)} · Câu ${q.n} · <span class="qz-tag">Thẻ tự nhớ</span></small>
         <p class="qz-q">${escapeHtml(q.q)}</p>
         ${!x.flip ? `<p class="src">Tự nghĩ câu trả lời trước, rồi bấm để xem đáp án.</p><button class="btn primary qz-flip" data-flip>Hiện đáp án</button>` :
-        `<div class="box ex qz-ans"><b>Đáp án:</b> ${escapeHtml(q.ans)}${q.note ? `<br><span class="src">${escapeHtml(q.note)}</span>` : ''}</div>
+        `<div class="box ex qz-ans"><b>Đáp án:</b> ${escapeHtml(q.ans)}${q.note ? `<br><span class="src">${escapeHtml(q.note)}</span>` : ''}</div>${exHtml(q)}
         <p class="qz-self">Bạn trả lời có đúng không?</p>
         <div class="qz-opts"><button class="qz-o${x.pick === 'y' ? ' ok' : locked ? ' dim' : ''}" data-self="y" ${locked ? 'aria-disabled="true"' : ''}><span class="qz-l">1</span><span>✓ Mình trả lời đúng</span></button>
         <button class="qz-o${x.pick === 'n' ? ' bad' : locked ? ' dim' : ''}" data-self="n" ${locked ? 'aria-disabled="true"' : ''}><span class="qz-l">2</span><span>✗ Mình trả lời sai / chưa nhớ</span></button></div>`}`;
@@ -475,6 +476,7 @@
     const res = run.items.map(x => ({ x, q: QZ.byId[x.id] }));
     const ok = res.filter(r => isRight(r.x, r.q)).length;
     const wrong = res.filter(r => !isRight(r.x, r.q));
+    const rightL = res.filter(r => isRight(r.x, r.q));
     const pct = Math.round(100 * ok / total), sec = Math.round((run.end - run.start) / 1000);
     const msg = pct >= 90 ? 'Rất tốt! Bạn nắm chắc phần này.' : pct >= 70 ? 'Khá ổn. Ôn lại các câu sai bên dưới là chắc.' : 'Cần ôn thêm. Xem lại các câu sai và đọc lại chương liên quan.';
     view.innerHTML = `<span class="kicker"><span>Kết quả</span></span><h1>${escapeHtml(run.title)}</h1>
@@ -484,7 +486,10 @@
       ${wrong.length ? `<h2>Các câu sai (${wrong.length})</h2>` + wrong.map(({ x, q }) => `<div class="qz-rev">
         <small class="qz-src">${deName(q.did)} · Câu ${q.n}</small><p class="qz-q">${escapeHtml(q.q)}</p>
         ${x.pick == null ? '<p class="qz-your">— Bỏ trống</p>' : isCard(q) ? '<p class="qz-your">✗ Bạn tự chấm: chưa nhớ</p>' : `<p class="qz-your">✗ Bạn chọn: ${escapeHtml(q.o[x.pick])}</p>`}
-        <p class="qz-right">✓ Đáp án: ${escapeHtml(isCard(q) ? q.ans : q.o[q.a])}</p>${q.note ? `<p class="src">${escapeHtml(q.note)}</p>` : ''}</div>`).join('') : '<div class="box remember"><b>Không sai câu nào!</b></div>'}`;
+        <p class="qz-right">✓ Đáp án: ${escapeHtml(isCard(q) ? q.ans : q.o[q.a])}</p>${q.note ? `<p class="src">${escapeHtml(q.note)}</p>` : ''}${exHtml(q)}</div>`).join('') : '<div class="box remember"><b>Không sai câu nào!</b></div>'}
+      ${rightL.length ? `<details class="qz-okrev"><summary>Xem giải thích ${rightL.length} câu làm đúng</summary>` + rightL.map(({ q }) => `<div class="qz-rev">
+        <small class="qz-src">${deName(q.did)} · Câu ${q.n}</small><p class="qz-q">${escapeHtml(q.q)}</p>
+        <p class="qz-right">✓ Đáp án: ${escapeHtml(isCard(q) ? q.ans : q.o[q.a])}</p>${exHtml(q)}</div>`).join('') + '</details>' : ''}`;
     $('[data-back]', view).addEventListener('click', () => { runSave(null); qzLanding(null); window.scrollTo(0, 0); });
     const rd = $('[data-redo]', view);
     if (rd) rd.addEventListener('click', () => {

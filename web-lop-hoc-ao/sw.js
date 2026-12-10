@@ -1,5 +1,5 @@
 /* Service worker: cho phép cài app và học offline */
-const VERSION = 'khtd-v5';
+const VERSION = 'khtd-v6';
 const SHELL = [
   './', 'index.html', 'assets/style.css', 'assets/app.js', 'manifest.webmanifest', 'data/qa.json', 'data/quiz.json', 'data/assets.json',
   'img/icons/icon-192.png', 'img/icons/icon-512.png', 'img/icons/favicon-64.png',
